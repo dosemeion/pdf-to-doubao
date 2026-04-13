@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PDF to Doubao</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 360px;
+      min-height: 200px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+      color: #333;
+      background: #f8f9fa;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #4285f4 0%, #34a853 100%);
+      color: white;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .content {
+      padding: 16px;
+    }
+
+    .status {
+      background: white;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .status-icon {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+    }
+
+    .status-icon.loading {
+      background: #fbbc04;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .status-icon.success {
+      background: #34a853;
+    }
+
+    .status-icon.error {
+      background: #ea4335;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .pdf-list {
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    .pdf-item {
+      background: white;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .pdf-item:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    }
+
+    .pdf-item:active {
+      transform: translateY(0);
+    }
+
+    .pdf-title {
+      font-weight: 500;
+      margin-bottom: 4px;
+      color: #1a73e8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pdf-url {
+      font-size: 11px;
+      color: #5f6368;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .current-pdf {
+      background: white;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .current-pdf-label {
+      font-size: 12px;
+      color: #5f6368;
+      margin-bottom: 6px;
+    }
+
+    .send-btn {
+      width: 100%;
+      background: #4285f4;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .send-btn:hover {
+      background: #3367d6;
+    }
+
+    .send-btn:active {
+      background: #2851a3;
+    }
+
+    .local-tip {
+      background: #fff8e1;
+      border: 1px solid #ffcc02;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      color: #856404;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .local-tip a {
+      color: #1a73e8;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .send-btn:disabled {
+      background: #dadce0;
+      cursor: not-allowed;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      color: #5f6368;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>📄 PDF to Doubao</h1>
+    <p>将论文发送到豆包进行解读</p>
+  </div>
+
+  <div class="content">
+    <div class="status" id="status">
+      <span class="status-icon loading"></span>
+      <span id="statusText">正在检测页面...</span>
+    </div>
+
+    <div id="currentPdfSection" style="display: none;">
+      <div id="localFileTip" class="local-tip" style="display:none;">
+        ⚠️ 读取本地文件需开启插件权限：<br>
+        前往 <a id="goToExtOptions">chrome://extensions</a> → 找到本插件 → 详情 → 开启「允许访问文件网址」
+      </div>
+      <div class="current-pdf">
+        <div class="current-pdf-label">当前 PDF</div>
+        <div class="pdf-title" id="currentPdfTitle"></div>
+        <div class="pdf-url" id="currentPdfUrl"></div>
+      </div>
+      <button class="send-btn" id="sendCurrentBtn">发送到豆包解读</button>
+    </div>
+
+    <div id="pdfListSection" style="display: none;">
+      <div class="pdf-list" id="pdfList"></div>
+    </div>
+
+    <div id="emptyState" style="display: none;">
+      <div class="empty-state">
+        <div class="empty-state-icon">🔍</div>
+        <p>未找到 PDF 文件或链接</p>
+        <p style="font-size: 12px; margin-top: 8px;">请在 PDF 页面或谷歌学术页面使用</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
